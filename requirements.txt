@@ -1,0 +1,6 @@
+# Discord bot requirements
+discord.py>=2.3.2,<3.0.0  # Garante suporte a views, modals e comandos de barra
+aiohttp>=3.8.6,<4.0.0      # Necessário para baixar imagens de forma assíncrona
+
+# Recomendado para desenvolvimento e segurança
+python-dotenv>=1.0.0,<2.0.0  # Caso futuramente você queira armazenar o TOKEN em um .env
