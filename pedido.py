@@ -75,10 +75,14 @@ class TipoParceriaView(discord.ui.View):
             await interaction.response.send_message(
                 "Selecione agora se é com ou sem parceria dentro da Família:",
                 view=SubParceriaView(self.cliente, self.dados, self.bot, self.user),
-                ephemeral=True
+                ephemeral=False
             )
         else:
             await processar_pedido(interaction, "pista", self.cliente, self.dados, self.bot, self.user)
+            try:
+                await interaction.message.delete()
+            except Exception as e:
+                print(f"Erro ao apagar menu principal: {e}")
 
 class SubParceriaView(discord.ui.View):
     def __init__(self, cliente, dados, bot, user):
@@ -97,6 +101,10 @@ class SubParceriaView(discord.ui.View):
     )
     async def select_callback(self, interaction: discord.Interaction, select: discord.ui.Select):
         await processar_pedido(interaction, select.values[0], self.cliente, self.dados, self.bot, self.user)
+        try:
+            await interaction.message.delete()
+        except Exception as e:
+            print(f"Erro ao apagar menu de parceria: {e}")
 
 async def processar_pedido(interaction, tipo, cliente, dados, bot, user):
     canal = bot.get_channel(CANAL_PEDIDO_ID)
