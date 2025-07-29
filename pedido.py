@@ -79,8 +79,8 @@ class TipoParceriaView(discord.ui.View):
             await processar_pedido(interaction, "pista", self.cliente, self.dados, self.bot, self.user, self.entrega)
             try:
                 await interaction.message.delete()
-            except:
-                pass
+            except Exception as e:
+                print(f"Erro ao apagar menu principal: {e}")
 
 class SubParceriaView(discord.ui.View):
     def __init__(self, cliente, dados, bot, user, entrega):
@@ -100,10 +100,11 @@ class SubParceriaView(discord.ui.View):
     )
     async def select_callback(self, interaction: discord.Interaction, select: discord.ui.Select):
         await processar_pedido(interaction, select.values[0], self.cliente, self.dados, self.bot, self.user, self.entrega)
+        await interaction.message.delete()
         try:
-            await interaction.message.delete()
-        except:
-            pass
+            pass  # já deletou acima
+        except Exception as e:
+            print(f"Erro ao apagar menu de parceria: {e}")
 
 async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega):
     canal = bot.get_channel(CANAL_PEDIDO_ID)
@@ -123,8 +124,8 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega
                 embed = msg.embeds[0]
                 if embed.title != "Pedido de munição":
                     await msg.delete()
-    except:
-        pass
+    except Exception as e:
+        print(f"Erro ao limpar mensagens: {e}")
 
     total = 0
     campos_validos = {}
