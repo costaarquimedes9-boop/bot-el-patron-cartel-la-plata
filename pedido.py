@@ -17,13 +17,14 @@ PRECO_PISTA = {
 
 COMISSAO_PERCENTUAL = 0.20
 
+# -------------------- ETAPA 1: MODAL DO PEDIDO --------------------
+
 class PedidoModal(discord.ui.Modal, title="Pedidos Cartel Lá Plata"):
     cliente = discord.ui.TextInput(label="Cliente", placeholder="Nome do cliente...", required=True)
     fuzil = discord.ui.TextInput(label="7.62mm (Fuzil)", placeholder="Quantidade de munição...", required=False)
     doze = discord.ui.TextInput(label="C12 (Doze)", placeholder="Quantidade de munição...", required=False)
     sub = discord.ui.TextInput(label="9mm (Sub)", placeholder="Quantidade de munição...", required=False)
     pistola = discord.ui.TextInput(label="5mm (Pistola)", placeholder="Quantidade de munição...", required=False)
-    entrega = discord.ui.TextInput(label="Previsão de Entrega", placeholder="Ex: 31/07/2025", required=True)
 
     def __init__(self, bot: commands.Bot):
         super().__init__()
@@ -34,30 +35,32 @@ class PedidoModal(discord.ui.Modal, title="Pedidos Cartel Lá Plata"):
             await interaction.response.send_message("❌ Você precisa preencher pelo menos um tipo de munição.", ephemeral=True)
             return
 
+        dados = {
+            "7.62mm (Fuzil)": self.fuzil.value.strip(),
+            "C12 (Doze)": self.doze.value.strip(),
+            "9mm (Sub)": self.sub.value.strip(),
+            "5mm (Pistola)": self.pistola.value.strip()
+        }
+
         view = TipoParceriaView(
             cliente=self.cliente.value.strip(),
-            dados={
-                "7.62mm (Fuzil)": self.fuzil.value.strip(),
-                "C12 (Doze)": self.doze.value.strip(),
-                "9mm (Sub)": self.sub.value.strip(),
-                "5mm (Pistola)": self.pistola.value.strip()
-            },
+            dados=dados,
             bot=self.bot,
-            user=interaction.user,
-            entrega=self.entrega.value.strip()
+            user=interaction.user
         )
 
         await interaction.channel.send(content="Selecione o tipo de pedido:", view=view)
         await interaction.response.send_message("✅ Formulário enviado com sucesso. Aguarde confirmação.", ephemeral=True)
 
+# -------------------- ETAPA 2: SELECIONAR PARCERIA --------------------
+
 class TipoParceriaView(discord.ui.View):
-    def __init__(self, cliente, dados, bot, user, entrega):
+    def __init__(self, cliente, dados, bot, user):
         super().__init__(timeout=60)
         self.cliente = cliente
         self.dados = dados
         self.bot = bot
         self.user = user
-        self.entrega = entrega
 
     @discord.ui.select(
         placeholder="Escolha o tipo de pedido...",
@@ -72,24 +75,20 @@ class TipoParceriaView(discord.ui.View):
         if escolha == "familia":
             await interaction.response.send_message(
                 "Selecione agora se é com ou sem parceria dentro da Família:",
-                view=SubParceriaView(self.cliente, self.dados, self.bot, self.user, self.entrega),
+                view=SubParceriaView(self.cliente, self.dados, self.bot, self.user),
                 ephemeral=False
             )
         else:
-            await processar_pedido(interaction, "pista", self.cliente, self.dados, self.bot, self.user, self.entrega)
-            try:
-                await interaction.message.delete()
-            except Exception as e:
-                print(f"Erro ao apagar menu principal: {e}")
+            await interaction.response.send_modal(EntregaModal(tipo="pista", cliente=self.cliente, dados=self.dados, bot=self.bot, user=self.user))
+            await interaction.message.delete()
 
 class SubParceriaView(discord.ui.View):
-    def __init__(self, cliente, dados, bot, user, entrega):
+    def __init__(self, cliente, dados, bot, user):
         super().__init__(timeout=60)
         self.cliente = cliente
         self.dados = dados
         self.bot = bot
         self.user = user
-        self.entrega = entrega
 
     @discord.ui.select(
         placeholder="Com ou Sem Parceria na Família?",
@@ -99,12 +98,26 @@ class SubParceriaView(discord.ui.View):
         ]
     )
     async def select_callback(self, interaction: discord.Interaction, select: discord.ui.Select):
-        await processar_pedido(interaction, select.values[0], self.cliente, self.dados, self.bot, self.user, self.entrega)
+        await interaction.response.send_modal(EntregaModal(tipo=select.values[0], cliente=self.cliente, dados=self.dados, bot=self.bot, user=self.user))
         await interaction.message.delete()
-        try:
-            pass  # já deletou acima
-        except Exception as e:
-            print(f"Erro ao apagar menu de parceria: {e}")
+
+# -------------------- ETAPA 3: MODAL DE ENTREGA --------------------
+
+class EntregaModal(discord.ui.Modal, title="Previsão de Entrega"):
+    entrega = discord.ui.TextInput(label="Previsão de Entrega", placeholder="Ex: 31/07/2025", required=True)
+
+    def __init__(self, tipo, cliente, dados, bot, user):
+        super().__init__()
+        self.tipo = tipo
+        self.cliente = cliente
+        self.dados = dados
+        self.bot = bot
+        self.user = user
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await processar_pedido(interaction, self.tipo, self.cliente, self.dados, self.bot, self.user, self.entrega.value)
+
+# -------------------- PROCESSAMENTO DO PEDIDO --------------------
 
 async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega):
     canal = bot.get_channel(CANAL_PEDIDO_ID)
@@ -118,12 +131,8 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega
         async for msg in canal.history(limit=100):
             if msg.pinned:
                 continue
-            if not msg.embeds:
+            if not msg.embeds or msg.embeds[0].title != "Pedido de munição":
                 await msg.delete()
-            else:
-                embed = msg.embeds[0]
-                if embed.title != "Pedido de munição":
-                    await msg.delete()
     except Exception as e:
         print(f"Erro ao limpar mensagens: {e}")
 
@@ -172,27 +181,11 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega
         )
 
     if desconto > 0:
-        embed.add_field(
-            name="🎁 Desconto Parceria (5%)",
-            value=f"-R${desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
-            inline=False
-        )
+        embed.add_field(name="🎁 Desconto Parceria (5%)", value=f"-R${desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), inline=False)
 
-    embed.add_field(
-        name="💵 Valor Total do Pedido",
-        value=f"R${total_com_desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
-        inline=False
-    )
-    embed.add_field(
-        name="💸 Comissão do Vendedor (20%)",
-        value=f"R${comissao:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
-        inline=False
-    )
-    embed.add_field(
-        name="📅 Previsão de Entrega",
-        value=entrega or "Não informada",
-        inline=False
-    )
+    embed.add_field(name="💵 Valor Total do Pedido", value=f"R${total_com_desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), inline=False)
+    embed.add_field(name="💸 Comissão do Vendedor (20%)", value=f"R${comissao:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), inline=False)
+    embed.add_field(name="📅 Previsão de Entrega", value=entrega or "Não informada", inline=False)
     embed.set_footer(text=f"Pedido feito por {user.display_name}")
 
     await canal.send(embed=embed)
@@ -207,6 +200,8 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega
     except:
         pass
 
+# -------------------- BOTÃO PARA ABRIR FORMULÁRIO --------------------
+
 class PedidoView(discord.ui.View):
     def __init__(self, bot):
         super().__init__(timeout=None)
@@ -219,6 +214,8 @@ class PedidoView(discord.ui.View):
             await interaction.response.send_message("❌ Você não tem permissão para fazer um pedido.", ephemeral=True)
             return
         await interaction.response.send_modal(PedidoModal(self.bot))
+
+# -------------------- COG PRINCIPAL --------------------
 
 class Pedido(commands.Cog):
     def __init__(self, bot):
