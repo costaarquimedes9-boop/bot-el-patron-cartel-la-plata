@@ -1,4 +1,21 @@
-# ... código anterior permanece inalterado até a classe PedidoModal
+import discord
+from discord.ext import commands
+
+CANAL_PEDIDO_ID = 1398743785298727002
+CARGOS_AUTORIZADOS = ["Administrador", "B1", "B2", "B3", "Gerente"]
+
+PRECOS_FAMILIA = {
+    "7.62mm (Fuzil)": 150,
+    "C12 (Doze)": 150,
+    "9mm (Sub)": 120,
+    "5mm (Pistola)": 80
+}
+
+PRECO_PISTA = {
+    "5mm (Pistola)": 100
+}
+
+COMISSAO_PERCENTUAL = 0.20
 
 class PedidoModal(discord.ui.Modal, title="Pedidos Cartel Lá Plata"):
     cliente = discord.ui.TextInput(label="Cliente", placeholder="Nome do cliente...", required=True)
@@ -6,19 +23,14 @@ class PedidoModal(discord.ui.Modal, title="Pedidos Cartel Lá Plata"):
     doze = discord.ui.TextInput(label="C12 (Doze)", placeholder="Quantidade de munição...", required=False)
     sub = discord.ui.TextInput(label="9mm (Sub)", placeholder="Quantidade de munição...", required=False)
     pistola = discord.ui.TextInput(label="5mm (Pistola)", placeholder="Quantidade de munição...", required=False)
-    previsao_entrega = discord.ui.TextInput(label="Previsão de Entrega", placeholder="Ex: 30/07/2025", required=True)
+    entrega = discord.ui.TextInput(label="Previsão de Entrega", placeholder="Ex: 31/07/2025", required=True)
 
     def __init__(self, bot: commands.Bot):
         super().__init__()
         self.bot = bot
 
     async def on_submit(self, interaction: discord.Interaction):
-        if not any([
-            self.fuzil.value.strip(),
-            self.doze.value.strip(),
-            self.sub.value.strip(),
-            self.pistola.value.strip()
-        ]):
+        if not any([self.fuzil.value.strip(), self.doze.value.strip(), self.sub.value.strip(), self.pistola.value.strip()]):
             await interaction.response.send_message("❌ Você precisa preencher pelo menos um tipo de munição.", ephemeral=True)
             return
 
@@ -32,20 +44,20 @@ class PedidoModal(discord.ui.Modal, title="Pedidos Cartel Lá Plata"):
             },
             bot=self.bot,
             user=interaction.user,
-            previsao=self.previsao_entrega.value.strip()
+            entrega=self.entrega.value.strip()
         )
 
         await interaction.channel.send(content="Selecione o tipo de pedido:", view=view)
         await interaction.response.send_message("✅ Formulário enviado com sucesso. Aguarde confirmação.", ephemeral=True)
 
 class TipoParceriaView(discord.ui.View):
-    def __init__(self, cliente, dados, bot, user, previsao):
+    def __init__(self, cliente, dados, bot, user, entrega):
         super().__init__(timeout=60)
         self.cliente = cliente
         self.dados = dados
         self.bot = bot
         self.user = user
-        self.previsao = previsao
+        self.entrega = entrega
 
     @discord.ui.select(
         placeholder="Escolha o tipo de pedido...",
@@ -60,20 +72,24 @@ class TipoParceriaView(discord.ui.View):
         if escolha == "familia":
             await interaction.response.send_message(
                 "Selecione agora se é com ou sem parceria dentro da Família:",
-                view=SubParceriaView(self.cliente, self.dados, self.bot, self.user, self.previsao),
-                ephemeral=True
+                view=SubParceriaView(self.cliente, self.dados, self.bot, self.user, self.entrega),
+                ephemeral=False
             )
         else:
-            await processar_pedido(interaction, "pista", self.cliente, self.dados, self.bot, self.user, self.previsao)
+            await processar_pedido(interaction, "pista", self.cliente, self.dados, self.bot, self.user, self.entrega)
+            try:
+                await interaction.message.delete()
+            except:
+                pass
 
 class SubParceriaView(discord.ui.View):
-    def __init__(self, cliente, dados, bot, user, previsao):
+    def __init__(self, cliente, dados, bot, user, entrega):
         super().__init__(timeout=60)
         self.cliente = cliente
         self.dados = dados
         self.bot = bot
         self.user = user
-        self.previsao = previsao
+        self.entrega = entrega
 
     @discord.ui.select(
         placeholder="Com ou Sem Parceria na Família?",
@@ -83,9 +99,13 @@ class SubParceriaView(discord.ui.View):
         ]
     )
     async def select_callback(self, interaction: discord.Interaction, select: discord.ui.Select):
-        await processar_pedido(interaction, select.values[0], self.cliente, self.dados, self.bot, self.user, self.previsao)
+        await processar_pedido(interaction, select.values[0], self.cliente, self.dados, self.bot, self.user, self.entrega)
+        try:
+            await interaction.message.delete()
+        except:
+            pass
 
-async def processar_pedido(interaction, tipo, cliente, dados, bot, user, previsao):
+async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega):
     canal = bot.get_channel(CANAL_PEDIDO_ID)
     if not canal:
         await interaction.response.send_message("❌ Canal de pedido não encontrado.", ephemeral=True)
@@ -103,16 +123,13 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, previsa
                 embed = msg.embeds[0]
                 if embed.title != "Pedido de munição":
                     await msg.delete()
-    except Exception as e:
-        print(f"⚠️ Erro ao limpar mensagens: {e}")
+    except:
+        pass
 
     total = 0
     campos_validos = {}
 
-    if tipo in ["com", "sem"]:
-        precos = PRECOS_FAMILIA
-    else:
-        precos = PRECO_PISTA
+    precos = PRECOS_FAMILIA if tipo in ["com", "sem"] else PRECO_PISTA
 
     for item, valor in dados.items():
         if not valor:
@@ -129,14 +146,9 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, previsa
             await interaction.followup.send(f"❌ Quantidade inválida para {item}.", ephemeral=True)
             return
 
-    # Aplicar desconto se for com parceria
-    if tipo == "com":
-        desconto = total * 0.05
-        total -= desconto
-    else:
-        desconto = 0
-
-    comissao = total * COMISSAO_PERCENTUAL
+    desconto = total * 0.05 if tipo == "com" else 0
+    total_com_desconto = total - desconto
+    comissao = total_com_desconto * COMISSAO_PERCENTUAL
 
     descricao_tipo = {
         "com": "Família (Com Parceria)",
@@ -150,7 +162,6 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, previsa
         color=discord.Color(0x9575AD)
     )
     embed.add_field(name="👤 Cliente", value=cliente, inline=False)
-    embed.add_field(name="📅 Previsão de Entrega", value=previsao, inline=False)
 
     for nome, (qtd, subtotal) in campos_validos.items():
         embed.add_field(
@@ -161,19 +172,24 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, previsa
 
     if desconto > 0:
         embed.add_field(
-            name="🎯 Desconto (5% parceria)",
-            value=f"- R${desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+            name="🎁 Desconto Parceria (5%)",
+            value=f"-R${desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
             inline=False
         )
 
     embed.add_field(
         name="💵 Valor Total do Pedido",
-        value=f"R${total:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+        value=f"R${total_com_desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
         inline=False
     )
     embed.add_field(
         name="💸 Comissão do Vendedor (20%)",
         value=f"R${comissao:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+        inline=False
+    )
+    embed.add_field(
+        name="📅 Previsão de Entrega",
+        value=entrega or "Não informada",
         inline=False
     )
     embed.set_footer(text=f"Pedido feito por {user.display_name}")
@@ -189,3 +205,37 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, previsa
         await interaction.message.delete()
     except:
         pass
+
+class PedidoView(discord.ui.View):
+    def __init__(self, bot):
+        super().__init__(timeout=None)
+        self.bot = bot
+
+    @discord.ui.button(label="📦 Fazer Pedido de Munição", style=discord.ButtonStyle.primary, custom_id="botao_pedido")
+    async def open_modal(self, interaction: discord.Interaction, button: discord.ui.Button):
+        cargos = [role.name for role in interaction.user.roles]
+        if not any(cargo in CARGOS_AUTORIZADOS for cargo in cargos):
+            await interaction.response.send_message("❌ Você não tem permissão para fazer um pedido.", ephemeral=True)
+            return
+        await interaction.response.send_modal(PedidoModal(self.bot))
+
+class Pedido(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        canal = self.bot.get_channel(CANAL_PEDIDO_ID)
+        if canal:
+            async for msg in canal.history(limit=50):
+                if msg.author == self.bot.user and msg.components:
+                    return
+            embed = discord.Embed(
+                title="📦 Pedidos de Munição",
+                description="Clique no botão abaixo para solicitar um pedido de munição.",
+                color=discord.Color.blue()
+            )
+            await canal.send(embed=embed, view=PedidoView(self.bot))
+
+async def setup(bot):
+    await bot.add_cog(Pedido(bot))
