@@ -7,7 +7,7 @@ CARGOS_AUTORIZADOS = ["Administrador", "B1", "B2", "B3", "Gerente"]
 PRECOS_FAMILIA = {
     "7.62mm (Fuzil)": 150,
     "C12 (Doze)": 150,
-    "9mm (Sub)": 120,
+    "9mm (Sub)": 100,
     "5mm (Pistola)": 80
 }
 
