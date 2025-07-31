@@ -8,7 +8,7 @@ PRECOS_FAMILIA = {
     "7.62mm (Fuzil)": 250,
     "CBC12 (Doze)": 250,
     "9mm (Sub)": 150,
-    "5mm (Pistola)": 100
+    "5mm (Pistola)": 120
 }
 
 PRECO_PISTA = {
