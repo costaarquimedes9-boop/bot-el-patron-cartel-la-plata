@@ -5,14 +5,14 @@ CANAL_PEDIDO_ID = 1398743785298727002
 CARGOS_AUTORIZADOS = ["Administrador", "B1", "B2", "B3", "Gerente"]
 
 PRECOS_FAMILIA = {
-    "7.62mm (Fuzil)": 150,
-    "C12 (Doze)": 150,
-    "9mm (Sub)": 100,
-    "5mm (Pistola)": 80
+    "7.62mm (Fuzil)": 250,
+    "CBC12 (Doze)": 250,
+    "9mm (Sub)": 150,
+    "5mm (Pistola)": 100
 }
 
 PRECO_PISTA = {
-    "5mm (Pistola)": 100
+    "5mm (Pistola)": 150
 }
 
 COMISSAO_PERCENTUAL = 0.20
@@ -22,7 +22,7 @@ COMISSAO_PERCENTUAL = 0.20
 class PedidoModal(discord.ui.Modal, title="Pedidos Cartel Lá Plata"):
     cliente = discord.ui.TextInput(label="Cliente", placeholder="Nome do cliente...", required=True)
     fuzil = discord.ui.TextInput(label="7.62mm (Fuzil)", placeholder="Quantidade de munição...", required=False)
-    doze = discord.ui.TextInput(label="C12 (Doze)", placeholder="Quantidade de munição...", required=False)
+    doze = discord.ui.TextInput(label="CBC12 (Doze)", placeholder="Quantidade de munição...", required=False)
     sub = discord.ui.TextInput(label="9mm (Sub)", placeholder="Quantidade de munição...", required=False)
     pistola = discord.ui.TextInput(label="5mm (Pistola)", placeholder="Quantidade de munição...", required=False)
 
@@ -37,7 +37,7 @@ class PedidoModal(discord.ui.Modal, title="Pedidos Cartel Lá Plata"):
 
         dados = {
             "7.62mm (Fuzil)": self.fuzil.value.strip(),
-            "C12 (Doze)": self.doze.value.strip(),
+            "CBC12 (Doze)": self.doze.value.strip(),
             "9mm (Sub)": self.sub.value.strip(),
             "5mm (Pistola)": self.pistola.value.strip()
         }
