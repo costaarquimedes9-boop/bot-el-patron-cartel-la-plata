@@ -12,6 +12,7 @@ PRECOS_FAMILIA = {
 }
 
 PRECO_PISTA = {
+    "9mm (Sub)": 180,
     "5mm (Pistola)": 150
 }
 
