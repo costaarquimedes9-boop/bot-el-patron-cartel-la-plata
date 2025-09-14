@@ -16,7 +16,7 @@ PRECO_PISTA = {
     "5mm (Pistola)": 150
 }
 
-COMISSAO_PERCENTUAL = 0.20
+COMISSAO_PERCENTUAL = 0.10
 
 # -------------------- ETAPA 1: MODAL DO PEDIDO --------------------
 
@@ -185,7 +185,7 @@ async def processar_pedido(interaction, tipo, cliente, dados, bot, user, entrega
         embed.add_field(name="🎁 Desconto Parceria (5%)", value=f"-R${desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), inline=False)
 
     embed.add_field(name="💵 Valor Total do Pedido", value=f"R${total_com_desconto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), inline=False)
-    embed.add_field(name="💸 Comissão do Vendedor (20%)", value=f"R${comissao:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), inline=False)
+    embed.add_field(name="💸 Comissão do Vendedor (10%)", value=f"R${comissao:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), inline=False)
     embed.add_field(name="📅 Previsão de Entrega", value=entrega or "Não informada", inline=False)
     embed.set_footer(text=f"Pedido feito por {user.display_name}")
 
